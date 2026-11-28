@@ -1040,4 +1040,5 @@ strip_none:
         out[site - RAM:site - RAM + 4] = entext.asm(line, site)
     out[DISPATCH - RAM:DISPATCH - RAM + 4] = entext.asm(f"b {CURSOR_CODE:#x}", DISPATCH)
     print("controls code", len(code), "bytes, read hook at", hex(CODE + read))
-    return bytes(out)
+    install_sprite_fix(out, home)       # the draw lists' unlink and head check (sprite_lists.py)
+    return install_debug_crash(out)     # the crash screen (debug_crash.py), in every build

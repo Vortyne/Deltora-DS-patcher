@@ -18,7 +18,7 @@ import scr
 import talk
 import os as _os
 
-PARTS = ['core', 'field', 'menus', 'options_and_title', 'shop_and_mixing', 'camp', 'cards', 'minigames', 'world_map', 'file_screen', 'story_scripts']
+PARTS = ['core', 'field', 'menus', 'options_and_title', 'shop_and_mixing', 'camp', 'cards', 'minigames', 'world_map', 'file_screen', 'story_scripts', 'sprite_lists', 'debug_crash']
 
 for _part in PARTS:
     _path = _os.path.join(_os.path.dirname(__file__), _part + ".py")

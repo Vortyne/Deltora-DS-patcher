@@ -40,13 +40,13 @@ body:
     id: screenshots
     attributes:
       label: Screenshots or video
-      description: Optional. Drag them into this box.
+      description: Optional. Drag them into this box. If the game froze, wait about 10 seconds: if the top screen turns black with rows of numbers, a sharp photo or screenshot of that screen shows exactly where it stopped.
   - type: input
     id: version
     attributes:
       label: Patch version
-      description: Shown at the bottom left of the title screen, such as "English patch v1.1".
-      placeholder: "1.1"
+      description: Shown at the bottom left of the title screen, such as "English patch v1.2".
+      placeholder: "1.2"
     validations:
       required: true
   - type: dropdown

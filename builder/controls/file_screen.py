@@ -10,7 +10,7 @@ PT_MAX = 9999 * 3600 + 59 * 60 + 59    # 9999:59:59
 INFO_SHOW_SITES = (0x0206B53C, 0x0206B558, 0x0206B574)   # the file screen's info box for a file: messages 0x3D, 0x3E, chapter + 0xF
 TOWER_NAME_CODE, TOWER_NAME_ROOM = 0x02217B20, 0x40   # the title's file box: a Tower rest room's floor (to the 29th kilobyte's end)
 PT_X, PT_Y = 86, 98             # the time's centre x and top y: the black box's bottom right, under the chapter's lines
-# 0x02216760 (0x180 bytes, the 25th kilobyte) is free: the memory log was there. DEFER_TICK follows.
+# 0x02216760 (0x180 bytes, the 25th kilobyte), where the memory log was, holds SPRITE_FIX. DEFER_TICK follows.
 LOAD_RESULT_SITE, LOAD_RESULT = 0x02048570, 0x0206AF98    # BuckupDataLoad: the save file screen's result
 BACKUP_UNLOCK_OBJ = 0x020356AC
 BACKUP_READ, BACKUP_WRITE = 0x02035598, 0x020358D0
