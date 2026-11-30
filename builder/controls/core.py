@@ -1041,4 +1041,5 @@ strip_none:
     out[DISPATCH - RAM:DISPATCH - RAM + 4] = entext.asm(f"b {CURSOR_CODE:#x}", DISPATCH)
     print("controls code", len(code), "bytes, read hook at", hex(CODE + read))
     install_sprite_fix(out, home)       # the draw lists' unlink and head check (sprite_lists.py)
+    install_gorl_fix(out, home)         # Gorl's handle in his fight (gorl.py); his freeze is make_rom's
     return install_debug_crash(out)     # the crash screen (debug_crash.py), in every build

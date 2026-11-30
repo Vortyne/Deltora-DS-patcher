@@ -88,6 +88,141 @@ MIX_PATCHES = (
     (0x021FD538, "add r12, r1, #0x87"),     # its selection ring, orange: palette 5503
 )
 MONEY_FORMAT = 0x021FD7DC   # the shop's money amount
+MOVIE_NEXT_SITE = 0x021F11C4    # overlay 3 (the movie player), FUN_021f1174: the next frame's size
+MOVIE_NEXT_OLD = """
+    add r2, r5, r0, lsl #2
+    ldr r1, [r2, #0xe0]
+    ldr r0, [r2, #0xd8]
+    ldr r2, [r2, #0xd0]
+    add r0, r1, r0
+    add r0, r2, r0
+    ldr r2, [r0, #-2]
+    add r1, r5, r4, lsl #2
+    lsl r0, r2, #0x10
+    lsr r0, r0, #0x10
+    str r0, [r1, #0xd8]
+    lsr r0, r2, #0x10
+    str r0, [r1, #0xe8]
+    ldr r0, [r5]
+    ldr r1, [r0]
+    ldr r1, [r1, #0x14]
+    blx r1
+"""
+MOVIE_NEXT_NEW = """
+    ldr r0, [r5]
+    ldr r1, [r0]
+    ldr r1, [r1, #0x14]
+    blx r1                  @ the stream's wait: this frame's read has finished
+    ldr r0, [r5, #0xf0]
+    add r2, r5, r0, lsl #2
+    ldr r1, [r2, #0xe0]
+    ldr r0, [r2, #0xd8]
+    ldr r2, [r2, #0xd0]
+    add r0, r1, r0
+    add r0, r2, r0
+    ldr r2, [r0, #-2]       @ then the next frame's size and sound, from its end
+    add r1, r5, r4, lsl #2
+    lsr r0, r2, #0x10
+    str r0, [r1, #0xe8]
+    sub r2, r2, r0, lsl #0x10
+    str r2, [r1, #0xd8]
+"""
+
+
+MOVIE_SHOW_SITE = 0x021F1D54   # FUN_021f1d48, which shows a decoded frame: a frame still waiting for the vertical blank
+MOVIE_SHOW_OLD = """
+    bl 0x0202AA54
+    cmp r0, #0
+    movne r0, #1
+    popne {r3, r4, r5, pc}
+"""
+MOVIE_SHOW_NEW = """
+    bl 0x0202AA54
+    cmp r0, #0
+    bne 0x021F1D54
+    mov r0, r0
+"""
+
+
+def movie_fix(out, fat):
+    """Two holes in the movie player (_dtq.vx: after Gorl, and on the title), both opened by card
+    reads slower than a cart's, as nds-bootstrap's and the DSpico's are:
+    1. It reads each frame in the background while the one before it plays, but took the next
+       frame's size from the end of that read before waiting for it: a late read gave a garbage
+       size, and the next read could run past its buffer into the heap (the DSpico's scrambled
+       top screen at Tom's shop). Now it waits first.
+    2. Its task runs once a game frame. A frame shown sets a flag the vertical blank clears; showing
+       the next one with the flag still set made the task return, which ends it: the movie stopped
+       and the script waited for it forever (nds-bootstrap's freeze). After a read that held the
+       task for some frames, it ran again with no vertical blank between. Now it waits for the blank.
+    out: the built ROM (bytearray), fat: its FAT's offset. Overlay 3 is stored uncompressed."""
+    base = struct.unpack_from("<I", out, fat + 3 * 8)[0] - OVERLAY2_RAM
+    for site, old_src, new_src in ((MOVIE_NEXT_SITE, MOVIE_NEXT_OLD, MOVIE_NEXT_NEW),
+                                   (MOVIE_SHOW_SITE, MOVIE_SHOW_OLD, MOVIE_SHOW_NEW)):
+        old, new = entext.asm(old_src, site), entext.asm(new_src, site)
+        assert out[base + site:base + site + len(old)] == old, f"overlay 3 isn't the original movie player at {site:#x}"
+        assert len(new) == len(old)
+        out[base + site:base + site + len(new)] = new
+
+
+OVERLAY0_RAM = 0x021F0760
+
+
+def gorl_freeze_fix(out, fat):
+    """Gorl's beaten check no longer latches when Lief is missing from the active-object array for
+    one frame (controls.GORL_FREEZE_SITE, gorl.py). Overlay 0 is stored uncompressed, wherever its
+    FAT entry says."""
+    site = controls.GORL_FREEZE_SITE
+    at = struct.unpack_from("<I", out, fat)[0] + site - OVERLAY0_RAM
+    old, new = entext.asm(controls.GORL_FREEZE_OLD, site), entext.asm(controls.GORL_FREEZE_NEW, site)
+    assert out[at:at + 4] == old, "overlay 0 isn't the original Gorl"
+    assert len(new) == 4
+    out[at:at + 4] = new
+
+
+STRM_LOAD = 0x0205F94C   # NNS stream page load: seek the stream file, then read one page
+STRM_LOAD_OLD = """
+    push {r4, r5, r6, lr}
+    mov r6, r0
+    ldr r12, [r6, #0xa4]
+    mov r5, r1
+    mov r4, r2
+"""
+STRM_LOAD_NEW = """
+    push {r4, r5, r6, lr}
+    mov r6, r0
+    ldr r12, [r6, #0xa4]
+    mov r4, r2
+    mov r5, r1
+"""
+
+
+def strm_hook_fix(out):
+    """The spirit-scene freeze with nds-bootstrap's async card read on (TWiLight's default) and not
+    with it off. With it on, nds-bootstrap (bootloaderi patch_arm9.c, patchStrmPageLoad) finds this
+    function by its first four instructions and hooks it to flag every stream page read; because it
+    finds no OS_Sleep here, that also makes it replace the game's card DMA read (0x020100C4) with its
+    own, which sends each flagged read (streamed music, about 1.4 a frame) down its asynchronous DMA
+    path. Swapping two independent moves changes nothing for the game but stops the match, so async on
+    runs this game exactly as async off. ARM9 is stored uncompressed."""
+    off, ram = struct.unpack_from("<II", out, 0x20)[0], struct.unpack_from("<I", out, 0x28)[0]
+    at = off + STRM_LOAD - ram
+    old, new = entext.asm(STRM_LOAD_OLD, STRM_LOAD), entext.asm(STRM_LOAD_NEW, STRM_LOAD)
+    assert out[at:at + len(old)] == old, "ARM9 isn't the original stream page load"
+    assert len(new) == len(old)
+    out[at:at + len(new)] = new
+    sig = struct.pack("<4I", 0xE92D4070, 0xE1A06000, 0xE596C0A4, 0xE1A05001)
+    arm9 = bytes(out[off:off + struct.unpack_from("<I", out, 0x2C)[0]])
+    assert sig not in arm9, "nds-bootstrap's stream page load signature still matches"
+    # nds-bootstrap caches what it found per game in _nds/nds-bootstrap/patchOffsetCache/<TID>-<header
+    # CRC>.bin and doesn't search again: a player who ran an earlier build still has the stream page
+    # load cached and hooked. A new ROM version gives a new header CRC, so a new cache. nds-bootstrap
+    # has no handling for this game (AQU) that depends on the version.
+    assert out[0x1E] == 0
+    out[0x1E] = 1
+    struct.pack_into("<H", out, 0x15E, build_rom.crc16(out[:0x15E]))
+
+
 def main():
     rom = open(SRC, "rb").read()
     fd = rom[0x130A00:0x130A00 + 44061128]
@@ -213,6 +348,9 @@ def main():
     for addr, line in MIX_PATCHES:
         out[base + addr:base + addr + 4] = entext.asm(line, addr)
     out[money:money + 4] = b"%d\0\0"     # English spaces are too wide to pad with
+    movie_fix(out, fat)
+    gorl_freeze_fix(out, fat)
+    strm_hook_fix(out)
     build_rom.set_banner_title(out, BANNER_TITLE)
     out = bytes(out)
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
