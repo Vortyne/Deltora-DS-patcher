@@ -4,7 +4,7 @@ Part of the controls namespace (see __init__.py): names from every part are shar
 
 HEX_CODE, HEX_ROOM = 0x02215760, 0x80           # the 21st kilobyte: the card book hexagon, built at its end state once seen
 CARD_ADDED, CARD_ADDED_ROOM = 0x022157E0, 0x20  # a card's count stored: the hexagon is new again
-LOC_CODE, LOC_ROOM = 0x022171A8, 0x978  # the card book: once the game is cleared, an unowned card's place
+LOC_CODE, LOC_ROOM = 0x022171A8, 0x8F8  # the card book: once the game is cleared, an unowned card's place
 LOC_SITE = 0x020619A0           # FUN_02061964 (r6 the book), message 9999: bl FUN_02033528(1, 0x80, y, 1, "??????"),
 UNKNOWN_SHOW, NAME_SHOW = 0x02033528, 0x020335B0   # that (an ASCII string) and (1, 0, y, tokens), as a card's name
 HEX_SITE, HEX_TARGET = 0x020A5C5C, 0x020A59DC   # the hexagon setup's last level target

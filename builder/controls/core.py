@@ -883,13 +883,14 @@ strip_none:
     out[BAG_TAP_SITE - RAM:BAG_TAP_SITE - RAM + 4] = entext.asm(f"bl {HUD_GUARD + 8:#x}", BAG_TAP_SITE)
     for site, entry in ((OPT_DRAW_SITE, 4), (OPT_FREE_SITE, 8), (STREAM_VOLUME_SITE, 32)) + tuple((s, 28) for s in BIO_CUE_SITES):
         out[site - RAM:site - RAM + 4] = entext.asm(f"bl {OPT_CODE + entry:#x}", site)
-    struct.pack_into("<I", out, DIRECT_ENTRY - RAM, ANIM_CODE)
-    struct.pack_into("<I", out, LOOP_ENTRY - RAM, ANIM_CODE + 4)
+    struct.pack_into("<I", out, DIRECT_ENTRY - RAM, MOB_GUARD)      # a missing mob's check, then ANIM_CODE
+    struct.pack_into("<I", out, LOOP_ENTRY - RAM, MOB_GUARD + 4)
     spans = []
     for addr, room, src in tuple(extra) + mix_src(var) + ((INPUT_CODE, INPUT_ROOM, input_src(attack, camp)),
                             (CAMP_CODE, CAMP_ROOM, camp_src()),
                             (CAMP2_CODE, CAMP2_ROOM, camp2_src()),
                             (ANIM_CODE, ANIM_ROOM, anim_src(CODE + len(code) - VARS_SIZE)),
+                            (MOB_GUARD, MOB_GUARD_ROOM, mob_guard_src()),
                             (POSE_CODE, POSE_ROOM, pose_src(CODE + len(code) - VARS_SIZE)),
                             (TITLE_CODE, TITLE_ROOM, title_src(CODE + len(code) - VARS_SIZE)),
                             (MESSAGE_CODE, MESSAGE_ROOM, message_src(CODE + len(code) - VARS_SIZE)),

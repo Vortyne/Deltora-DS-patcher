@@ -1215,6 +1215,49 @@ no_glide:
 """
 
 
+MOB_GUARD, MOB_GUARD_ROOM = 0x02217AA0, 0x80   # the last 128 bytes of the card book's room (cards.py)
+
+
+def mob_guard_src():
+    """MobMotionDirect and MobMotionDirectLoop (DIRECT_ENTRY, LOOP_ENTRY) come here first. The game's
+    own commands look their mob (arg 0) up and call through it without checking: a mob that isn't
+    in the world yet, as with slow card reads, was a null call (nds-bootstrap's Data Abort at
+    0x0208D074, from MobMotionDirectLoop). Now such a command does nothing and finishes."""
+    return f"""
+    b guard_direct
+    b guard_loop
+
+guard_direct:
+    push {{r0, lr}}
+    bl guard_present
+    cmp r0, #0
+    pop {{r0, lr}}
+    bne {ANIM_CODE:#x}
+    mov r0, #1
+    bx lr
+
+guard_loop:
+    push {{r0, lr}}
+    bl guard_present
+    cmp r0, #0
+    pop {{r0, lr}}
+    bne {ANIM_CODE + 4:#x}
+    mov r0, #1
+    bx lr
+
+guard_present:              @ r0 the script: its mob, or 0
+    push {{r4, lr}}
+    mov r1, #0
+    bl {SCRIPT_ARG:#x}
+    mov r1, r0
+    ldr r0, ={WORLD:#x}
+    bl {FIND_MOB:#x}
+    pop {{r4, pc}}
+
+.ltorg
+"""
+
+
 def anim_src(var):
     return f"""
     b direct
