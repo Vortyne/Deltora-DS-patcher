@@ -185,7 +185,14 @@
       <button class="cancel" type="button" id="clear">Clear all</button>
     </div>
     <p class="hint" id="sent" hidden></p>
-    <textarea id="manual" rows="6" readonly hidden aria-label="Your saved changes, to copy"></textarea>
+    <div id="toolong" hidden>
+      <p class="hint" id="toolong-text"></p>
+      <div class="actions">
+        <a class="go" id="file" download="translation-changes.md">Download translation-changes.md</a>
+        <button class="ghost" type="button" id="copy">Copy translation data</button>
+        <a class="ghost" id="open-long" target="_blank" rel="noopener">Open the issue on GitHub</a>
+      </div>
+    </div>
   </div>
 </dialog>
 
@@ -256,7 +263,8 @@ function issueUrl(r, suggested, reason) {
 }
 
 // Every saved change as one issue. Long lists drop the Japanese, then the current text (both are
-// on the page under the line's ID); one that still won't fit in a link is copied for pasting.
+// on the page under the line's ID); one that still won't fit in a link comes as a Markdown file to
+// paste into the issue.
 const fence = s => "```\n" + s.replace(/```/g, "'''") + "\n```";
 function changesText(full) {
   return savedKeys().map(k => {
@@ -275,32 +283,34 @@ function batchUrl(changes) {
     template: "translation_tweaks.yml", title: `Translation tweaks: ${n} line${n === 1 ? "" : "s"}`, changes, version,
   });
 }
-async function sendAll() {
-  const note = $("sent"), manual = $("manual");
-  manual.hidden = true;
+let fileUrl = null, fileText = "";
+function sendAll() {
+  const note = $("sent"), long = $("toolong");
+  note.hidden = long.hidden = true;
   let url = null;
   for (const full of [2, 1, 0]) {
     const u = batchUrl(changesText(full));
     if (u.length <= MAX_URL) { url = u; break; }
   }
+  if (!$("list").open) openList();
   if (url) {
     note.textContent = "Opened on GitHub. Once you've sent the issue there, press Clear all to empty this list.";
-  } else {
-    const text = changesText(2);
-    url = batchUrl("(Paste your changes here: the translation page copied them for you.)");
-    try {
-      await navigator.clipboard.writeText(text);
-      note.textContent = "That's too many changes to fill in through a link, so they've been copied: paste them into the Changes box on GitHub. Once the issue is sent, press Clear all.";
-    } catch (e) {
-      note.textContent = "That's too many changes to fill in through a link. Copy them from the box below and paste them into the Changes box on GitHub. Once the issue is sent, press Clear all.";
-      manual.value = text; manual.hidden = false;
-    }
+    note.hidden = false;
+    window.open(url, "_blank", "noopener");
+    return;
   }
-  note.hidden = false;
-  if (!$("list").open) openList();
-  window.open(url, "_blank", "noopener");
+  // too long for a link: say so first, then hand over the file and the empty issue
+  const n = Object.keys(saved).length;
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileText = changesText(2) + "\n";
+  fileUrl = URL.createObjectURL(new Blob([fileText], { type: "text/markdown;charset=utf-8" }));
+  $("copy").textContent = "Copy translation data";
+  $("file").href = fileUrl;
+  $("open-long").href = batchUrl("(Paste the contents of translation-changes.md here.)");
+  $("toolong-text").textContent = `Your ${n} changes are too long to fill in through a link. Download translation-changes.md and copy everything in it, or press Copy translation data. Then open the issue on GitHub and paste it into the Changes box, replacing the note there. Once the issue is sent, press Clear all.`;
+  long.hidden = false;
+  $("file").focus();
 }
-
 function tray() {
   const n = Object.keys(saved).length;
   $("tray").hidden = n === 0;
@@ -330,7 +340,7 @@ function fillList() {
     return item;
   }));
 }
-function openList() { fillList(); $("sent").hidden = true; $("manual").hidden = true; $("list").showModal(); }
+function openList() { fillList(); $("sent").hidden = true; $("toolong").hidden = true; $("list").showModal(); }
 
 // Visualize: the text as the game's box shows it. The build wraps every line itself
 // (builder/translate.py), so this wraps the same way, with the patch's own font (textbox.json).
@@ -642,6 +652,18 @@ $("review").onclick = openList;
 $("close").onclick = () => $("list").close();
 $("send").onclick = sendAll;
 $("send2").onclick = sendAll;
+$("copy").onclick = async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText(fileText); ok = true; }
+  catch (e) {                       // no clipboard access (some browsers, embedded views): the older way
+    const t = document.createElement("textarea");
+    t.value = fileText; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+    $("list").append(t); t.select();
+    try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+    t.remove();
+  }
+  $("copy").textContent = ok ? "Copied" : "Couldn't copy: use the download";
+};
 $("clear").onclick = () => {
   const n = Object.keys(saved).length;
   if (!n || !confirm(`Clear all ${n} saved change${n === 1 ? "" : "s"}? This can't be undone.`)) return;
