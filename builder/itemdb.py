@@ -22,6 +22,7 @@ MAX_TOKENS = 10
 # Names too long for 10 tokens even when packed
 SHORT = {
     "Child in the Purple Cloak": "Purple-Cloak Child",
+    "Girl in the Purple Cloak": "Purple-Cloak Girl",
     "Deltora Complete Collection": "Deltora Music Set",
     "The Belt of Deltora": "Belt of Deltora",
     "Bubble Pipe of Light": "Bubble Pipe",
@@ -38,6 +39,7 @@ SHORT_ICON = {
     "Purple Caterpillar": "Purple Grub",
     "Poison Bloodsucker": "Poison Leech",
     "Purple-Cloak Child": "Purple Child",
+    "Purple-Cloak Girl": "Purple Girl",
 }
 
 
