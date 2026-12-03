@@ -72,7 +72,7 @@
   nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   main { max-width: 1000px; margin: 0 auto; padding: 0 16px 80px; }
   .intro { color: var(--muted); font-size: 0.9rem; margin: 14px 0 6px; }
-  .head, .row { display: grid; grid-template-columns: 84px 1fr 1fr auto; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .head, .row { display: grid; grid-template-columns: 84px 1fr 1fr 130px auto; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: start; }
   .head { font-size: 0.8rem; font-weight: 600; color: var(--muted); padding: 8px 0; }
   .ja { font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", Meiryo, system-ui, sans-serif; color: #c9d4de; }
   .new { color: var(--muted); font-style: italic; font-size: 0.85rem; }
@@ -89,7 +89,7 @@
   .suggest:hover { color: var(--accent); border-color: var(--accent); }
   .suggest:focus-visible, .go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* the suggestion form, under its line */
-  .form { grid-column: 2 / 5; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .form { grid-column: 2 / 6; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
   .form label { font-size: 0.85rem; color: var(--muted); }
   .form textarea { width: 100%; resize: vertical; background: var(--bg); }
   .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -101,11 +101,49 @@
   .cancel { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; text-decoration: underline; }
   .hint { color: var(--muted); font-size: 0.8rem; }
   .empty { color: var(--muted); padding: 28px 0; }
+  /* why a line differs from the Japanese, such as a line reworded for the button controls */
+  .note { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+  .note b { display: block; color: var(--ink); font-weight: 600; }
+  /* a change saved for later, under its line */
+  .saved { grid-column: 2 / 6; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; padding: 8px 12px; }
+  .saved .label { font-size: 0.8rem; font-weight: 600; color: var(--accent); }
+  .saved .why { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .ghost {
+    appearance: none; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink);
+    font: 600 0.9rem system-ui, sans-serif; padding: 7px 13px; cursor: pointer; text-decoration: none;
+  }
+  .ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .ghost:focus-visible, .cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* the saved changes: a bar along the bottom, and the list it opens */
+  .tray {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--panel); border-top: 1px solid var(--line);
+    padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .tray .in { max-width: 1000px; margin: 0 auto; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+  .tray .count { font-weight: 600; flex: 1 1 auto; }
+  dialog {
+    width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 12px;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+  .dlg-head { position: sticky; top: 0; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .dlg-head h2 { margin: 0; font-size: 1.05rem; flex: 1; }
+  .dlg-body { padding: 4px 16px 16px; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .item .where { font-size: 0.8rem; color: var(--muted); }
+  .item .where a { font-family: ui-monospace, Consolas, monospace; }
+  .item .text { grid-column: 1 / 3; }
+  .item .why { grid-column: 1 / 3; color: var(--muted); font-size: 0.85rem; }
+  .dlg-foot { display: grid; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .dlg-foot textarea { width: 100%; background: var(--panel); }
   @media (max-width: 640px) {
     .head { display: none; }
     .row { grid-template-columns: 1fr auto; gap: 6px 10px; }
     .id, .ja { grid-column: 1 / 3; }
-    .form { grid-column: 1 / 3; }
+    .form, .saved { grid-column: 1 / 3; }
+    .note { grid-column: 1 / 3; order: 1; }
+    .form, .saved { order: 2; }
+    .note:empty { display: none; }
   }
 </style>
 </head>
@@ -120,16 +158,36 @@
   <nav id="areas" role="tablist" aria-label="Areas of the game"></nav>
 </header>
 <main>
-  <p class="intro">Every line of the English translation, as the latest patch has it, beside the game's Japanese. Spotted something wrong or awkward? Press <b>Suggest a change</b> beside the line: it opens a GitHub issue with your change filled in. <span class="page">▼</span> starts a new page of the text box; names in colour and things like <span class="ph">number</span> are filled in by the game.</p>
-  <div class="head" aria-hidden="true"><span>Line</span><span>Japanese</span><span>English</span><span></span></div>
+  <p class="intro">Every line of the English translation, as the latest patch has it, beside the game's Japanese. Spotted something wrong or awkward? Press <b>Suggest a change</b> beside the line, then <b>Save for later</b> and carry on: this browser keeps your changes, and <b>Send all on GitHub</b> opens one issue with every one of them filled in. <b>Notes</b> says where the English differs from the Japanese on purpose, such as lines reworded for the button controls. <span class="page">▼</span> starts a new page of the text box; names in colour and things like <span class="ph">number</span> are filled in by the game.</p>
+  <div class="head" aria-hidden="true"><span>Line</span><span>Japanese</span><span>English</span><span>Notes</span><span></span></div>
   <div id="rows"></div>
 </main>
+<div class="tray" id="tray" hidden>
+  <div class="in">
+    <span class="count" id="count"></span>
+    <button class="ghost" type="button" id="review">Review</button>
+    <button class="go" type="button" id="send">Send all on GitHub</button>
+  </div>
+</div>
+<dialog id="list" aria-labelledby="list-title">
+  <div class="dlg-head"><h2 id="list-title">Saved changes</h2><button class="cancel" type="button" id="close">Close</button></div>
+  <div class="dlg-body" id="items"></div>
+  <div class="dlg-foot">
+    <div class="actions">
+      <button class="go" type="button" id="send2">Send all on GitHub</button>
+      <button class="cancel" type="button" id="clear">Clear all</button>
+    </div>
+    <p class="hint" id="sent" hidden></p>
+    <textarea id="manual" rows="6" readonly hidden aria-label="Your saved changes, to copy"></textarea>
+  </div>
+</dialog>
 
 <script>
 "use strict";
 const REPO = "https://github.com/Vortyne/Deltora-DS-patcher";
 const MAX_URL = 7500;            // GitHub turns away longer issue links
 const LIMIT = 400;               // lines drawn at once
+const STORE = "deltora-translation-saved";   // this browser's saved changes
 const $ = id => document.getElementById(id);
 let areas = [], rows = [], area = 0, version = "";
 
@@ -155,6 +213,20 @@ function render(el, text) {
 }
 const toBox = s => s.replace(/\f/g, "▼\n");
 
+// Saved changes: { "2182/189": { text, why, area, ja, current } }, kept in this browser.
+// Storage can be missing (private windows, blocked site data): then they last until the page closes.
+let saved = {}, keeps = true;
+try { saved = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (e) { saved = {}; }
+function store() {
+  try { localStorage.setItem(STORE, JSON.stringify(saved)); keeps = true; } catch (e) { keeps = false; }
+  tray();
+}
+const savedKeys = () => Object.keys(saved).sort((a, b) => {
+  const [ab, al] = a.split("/").map(Number), [bb, bl] = b.split("/").map(Number);
+  const ai = areas.findIndex(x => x.bank === ab), bi = areas.findIndex(x => x.bank === bb);
+  return ai - bi || al - bl;
+});
+
 function issueUrl(r, suggested, reason) {
   const params = new URLSearchParams({
     template: "translation_tweak.yml",
@@ -176,6 +248,83 @@ function issueUrl(r, suggested, reason) {
   return url;
 }
 
+// Every saved change as one issue. Long lists drop the Japanese, then the current text (both are
+// on the page under the line's ID); one that still won't fit in a link is copied for pasting.
+const fence = s => "```\n" + s.replace(/```/g, "'''") + "\n```";
+function changesText(full) {
+  return savedKeys().map(k => {
+    const c = saved[k];
+    let out = `### ${k} · ${c.area}\n`;
+    if (full >= 2 && c.ja) out += `**Japanese**\n${fence(c.ja)}\n`;
+    if (full >= 1) out += `**Current**\n${fence(c.current)}\n`;
+    out += `**Suggested**\n${fence(c.text)}\n`;
+    if (c.why.trim()) out += `**Why:** ${c.why.trim()}\n`;
+    return out;
+  }).join("\n");
+}
+function batchUrl(changes) {
+  const n = Object.keys(saved).length;
+  return `${REPO}/issues/new?` + new URLSearchParams({
+    template: "translation_tweaks.yml", title: `Translation tweaks: ${n} line${n === 1 ? "" : "s"}`, changes, version,
+  });
+}
+async function sendAll() {
+  const note = $("sent"), manual = $("manual");
+  manual.hidden = true;
+  let url = null;
+  for (const full of [2, 1, 0]) {
+    const u = batchUrl(changesText(full));
+    if (u.length <= MAX_URL) { url = u; break; }
+  }
+  if (url) {
+    note.textContent = "Opened on GitHub. Once you've sent the issue there, press Clear all to empty this list.";
+  } else {
+    const text = changesText(2);
+    url = batchUrl("(Paste your changes here: the translation page copied them for you.)");
+    try {
+      await navigator.clipboard.writeText(text);
+      note.textContent = "That's too many changes to fill in through a link, so they've been copied: paste them into the Changes box on GitHub. Once the issue is sent, press Clear all.";
+    } catch (e) {
+      note.textContent = "That's too many changes to fill in through a link. Copy them from the box below and paste them into the Changes box on GitHub. Once the issue is sent, press Clear all.";
+      manual.value = text; manual.hidden = false;
+    }
+  }
+  note.hidden = false;
+  if (!$("list").open) openList();
+  window.open(url, "_blank", "noopener");
+}
+
+function tray() {
+  const n = Object.keys(saved).length;
+  $("tray").hidden = n === 0;
+  $("count").textContent = `${n} saved change${n === 1 ? "" : "s"}` + (keeps ? "" : " (this browser can't keep them: send them before you leave)");
+  document.body.style.paddingBottom = n ? $("tray").offsetHeight + "px" : "";     // the last line clears the bar
+  if ($("list").open) fillList();
+}
+
+function fillList() {
+  const host = $("items");
+  const keys = savedKeys();
+  if (!keys.length) { host.innerHTML = `<div class="empty">No saved changes.</div>`; return; }
+  host.replaceChildren(...keys.map(k => {
+    const c = saved[k], item = document.createElement("div");
+    item.className = "item";
+    const where = document.createElement("div"), remove = document.createElement("button"), text = document.createElement("div");
+    where.className = "where";
+    const link = document.createElement("a"); link.href = "#" + k; link.textContent = k;
+    link.onclick = e => { e.preventDefault(); $("list").close(); goTo(k); };
+    where.append(link, ` · ${c.area}`);
+    remove.className = "cancel"; remove.type = "button"; remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove the saved change to line ${k}`);
+    remove.onclick = () => { delete saved[k]; store(); draw(); };
+    text.className = "text"; render(text, c.text.replace(/▼\n/g, "\f"));
+    item.append(where, remove, text);
+    if (c.why.trim()) { const why = document.createElement("div"); why.className = "why"; why.textContent = "Why: " + c.why; item.append(why); }
+    return item;
+  }));
+}
+function openList() { fillList(); $("sent").hidden = true; $("manual").hidden = true; $("list").showModal(); }
+
 function openForm(row, r, button) {
   if (row.querySelector(".form")) { row.querySelector("textarea").focus(); return; }
   const form = document.createElement("div");
@@ -185,17 +334,30 @@ function openForm(row, r, button) {
     <textarea id="${id}" rows="3"></textarea>
     <label for="${id}-why">Why (optional)</label>
     <textarea id="${id}-why" rows="2" placeholder="For example: the books call it the Lake of Tears"></textarea>
-    <div class="actions"><a class="go" target="_blank" rel="noopener">Open on GitHub</a><button class="cancel" type="button">Cancel</button>
-    <span class="hint">You'll need a GitHub account to send it.</span></div>`;
-  const box = form.querySelector("textarea"), why = form.querySelector(`#${id}-why`), go = form.querySelector(".go");
-  box.value = toBox(r.text);
+    <div class="actions"><button class="go" type="button">Save for later</button>
+    <a class="ghost" target="_blank" rel="noopener">Send just this one</a><button class="cancel" type="button">Cancel</button>
+    <span class="hint">Sending needs a GitHub account.</span></div>`;
+  const box = form.querySelector("textarea"), why = form.querySelector(`#${id}-why`), one = form.querySelector("a.ghost");
+  const old = saved[r.key];
+  box.value = old ? old.text : toBox(r.text);
+  why.value = old ? old.why : "";
   box.rows = Math.max(3, box.value.split("\n").length + 1);
-  const update = () => { go.href = issueUrl(r, box.value, why.value); };
+  const update = () => { one.href = issueUrl(r, box.value, why.value); };
   box.addEventListener("input", update);
   why.addEventListener("input", update);
   update();
-  form.querySelector(".cancel").onclick = () => { form.remove(); button.hidden = false; button.focus(); };
+  const close = () => { form.remove(); button.hidden = false; const s = row.querySelector(".saved"); if (s) s.hidden = false; button.focus(); };
+  form.querySelector(".go").onclick = () => {
+    if (box.value === toBox(r.text) && !why.value.trim()) { delete saved[r.key]; }
+    else saved[r.key] = { text: box.value, why: why.value, area: areas[r.area].name, ja: toBox(r.ja), current: toBox(r.text) };
+    store();
+    row.replaceWith(build(r));
+    const again = [...document.querySelectorAll(".id")].find(e => e.textContent === r.key);
+    if (again) again.parentElement.querySelector(".suggest").focus();
+  };
+  form.querySelector(".cancel").onclick = close;
   button.hidden = true;
+  const s = row.querySelector(".saved"); if (s) s.hidden = true;
   row.append(form);
   box.focus();
 }
@@ -203,22 +365,39 @@ function openForm(row, r, button) {
 function build(r) {
   const row = document.createElement("div");
   row.className = "row";
-  const id = document.createElement("div"), ja = document.createElement("div"), text = document.createElement("div"), button = document.createElement("button");
+  const id = document.createElement("div"), ja = document.createElement("div"), text = document.createElement("div"),
+    note = document.createElement("div"), button = document.createElement("button");
   id.className = "id"; id.textContent = r.key;
   ja.className = "text ja"; ja.lang = "ja";
   if (r.ja) render(ja, r.ja);
   else { ja.lang = "en"; ja.classList.add("new"); ja.textContent = "A new line, added by the patch"; }
   text.className = "text"; render(text, r.text);
-  button.className = "suggest"; button.type = "button"; button.textContent = "Suggest a change";
-  button.setAttribute("aria-label", `Suggest a change to line ${r.key}`);
+  note.className = "note";
+  if (r.note) {
+    const m = r.note.match(/^([^:]+):\s*(.*)$/s);      // "Button controls: the Japanese says…"
+    if (m) { const b = document.createElement("b"); b.textContent = m[1]; note.append(b, m[2]); }
+    else note.textContent = r.note;
+  }
+  const mine = saved[r.key];
+  button.className = "suggest"; button.type = "button"; button.textContent = mine ? "Edit saved change" : "Suggest a change";
+  button.setAttribute("aria-label", `${mine ? "Edit the saved change to" : "Suggest a change to"} line ${r.key}`);
   button.onclick = () => openForm(row, r, button);
-  row.append(id, ja, text, button);
+  row.append(id, ja, text, note, button);
+  if (mine) {
+    const box = document.createElement("div"), label = document.createElement("div"), t = document.createElement("div");
+    box.className = "saved";
+    label.className = "label"; label.textContent = "Your saved change";
+    t.className = "text"; render(t, mine.text.replace(/▼\n/g, "\f"));
+    box.append(label, t);
+    if (mine.why.trim()) { const w = document.createElement("div"); w.className = "why"; w.textContent = "Why: " + mine.why; box.append(w); }
+    row.append(box);
+  }
   return row;
 }
 
 function draw() {
   const q = $("q").value.trim().toLowerCase();
-  const list = q ? rows.filter(r => (r.text + "\n" + r.ja + "\n" + r.key).toLowerCase().includes(q)) : rows.filter(r => r.area === area);
+  const list = q ? rows.filter(r => (r.text + "\n" + r.ja + "\n" + r.key + "\n" + (r.note || "")).toLowerCase().includes(q)) : rows.filter(r => r.area === area);
   const host = $("rows");
   host.replaceChildren(...list.slice(0, LIMIT).map(build));
   if (!list.length) host.innerHTML = `<div class="empty">No lines match.</div>`;
@@ -235,6 +414,18 @@ function choose(i, push = true) {
   scrollTo(0, 0);
 }
 
+// #2182 opens that area; #2182/189 opens it at that line
+function goTo(hash) {
+  const [bank, line] = hash.split("/");
+  const found = areas.findIndex(a => String(a.bank) === bank);
+  choose(found < 0 ? 0 : found, false);
+  if (found >= 0) history.replaceState(null, "", "#" + hash);
+  if (line) {
+    const el = [...document.querySelectorAll(".id")].find(e => e.textContent === `${bank}/${line}`);
+    if (el) { el.parentElement.scrollIntoView({ block: "center" }); el.parentElement.querySelector(".suggest").focus(); }
+  }
+}
+
 async function start() {
   try {
     const response = await fetch("translation.json", { cache: "no-cache" });
@@ -246,25 +437,34 @@ async function start() {
     $("rows").innerHTML = `<div class="empty">Couldn't load the translation. Try again in a moment.</div>`;
     return;
   }
-  rows = areas.flatMap((a, i) => a.rows.map(([id, text, ja]) => ({ area: i, key: `${a.bank}/${id}`, text, ja: ja || "" })));
+  rows = areas.flatMap((a, i) => a.rows.map(([id, text, ja, note]) => ({ area: i, key: `${a.bank}/${id}`, text, ja: ja || "", note: note || "" })));
   areas.forEach((a, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.setAttribute("role", "tab"); b.textContent = a.name;
     b.onclick = () => choose(i);
     $("areas").append(b);
   });
-  // #2182 opens that area; #2182/189 opens it at that line
-  const [bank, line] = location.hash.slice(1).split("/");
-  const found = areas.findIndex(a => String(a.bank) === bank);
-  choose(found < 0 ? 0 : found, false);
-  if (line) {
-    const el = [...document.querySelectorAll(".id")].find(e => e.textContent === `${bank}/${line}`);
-    if (el) { el.parentElement.scrollIntoView({ block: "center" }); el.parentElement.querySelector(".suggest").focus(); }
-  }
+  goTo(location.hash.slice(1));
+  tray();
 }
 
 let timer;
 $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
+$("review").onclick = openList;
+$("close").onclick = () => $("list").close();
+$("send").onclick = sendAll;
+$("send2").onclick = sendAll;
+$("clear").onclick = () => {
+  const n = Object.keys(saved).length;
+  if (!n || !confirm(`Clear all ${n} saved change${n === 1 ? "" : "s"}? This can't be undone.`)) return;
+  saved = {}; store(); draw(); $("list").close();
+};
+// another tab saved or cleared changes
+addEventListener("storage", e => {
+  if (e.key !== STORE) return;
+  try { saved = JSON.parse(e.newValue || "{}") || {}; } catch (err) { saved = {}; }
+  tray(); draw();
+});
 start();
 </script>
 </body>

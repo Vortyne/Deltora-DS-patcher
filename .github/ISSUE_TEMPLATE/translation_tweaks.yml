@@ -1,0 +1,24 @@
+# Opened from the translation page (docs/translation.html) when someone sends all the changes they
+# saved there at once. The page fills in these fields through the link: each field's id is its name
+# in the link's query string (changes, version).
+name: Translation tweaks
+description: Suggest better wordings for several lines of the English text at once.
+title: "Translation tweaks"
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The easiest way to suggest changes is from the [translation page](https://vortyne.github.io/Deltora-DS-patcher/translation.html): press **Suggest a change** beside each line, **Save for later**, then **Send all** to fill in this form.
+  - type: textarea
+    id: changes
+    attributes:
+      label: Changes
+      description: "Each line's ID, its current text and your version. Keep {codes} such as {fff7} as they are; ▼ starts a new page of the text box."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Patch version
+      placeholder: "1.2"
