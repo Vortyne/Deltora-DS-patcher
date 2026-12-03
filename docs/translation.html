@@ -136,6 +136,13 @@
   .item .why { grid-column: 1 / 3; color: var(--muted); font-size: 0.85rem; }
   .dlg-foot { display: grid; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--line); }
   .dlg-foot textarea { width: 100%; background: var(--panel); }
+  /* Visualize: each page of the text box, drawn at twice the DS's size */
+  .vis { display: grid; gap: 10px; }
+  .vis-page { margin: 0; display: grid; gap: 4px; justify-items: start; }
+  .vis canvas { width: 512px; max-width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 4px; border: 1px solid var(--line); }
+  .vis figcaption { font-size: 0.8rem; color: var(--muted); }
+  .vis figcaption.bad, .vis-bad { color: #ff8a8a; }
+  .vis-bad { margin: 0; font-size: 0.85rem; }
   @media (max-width: 640px) {
     .head { display: none; }
     .row { grid-template-columns: 1fr auto; gap: 6px 10px; }
@@ -158,7 +165,7 @@
   <nav id="areas" role="tablist" aria-label="Areas of the game"></nav>
 </header>
 <main>
-  <p class="intro">Every line of the English translation, as the latest patch has it, beside the game's Japanese. Spotted something wrong or awkward? Press <b>Suggest a change</b> beside the line, then <b>Save for later</b> and carry on: this browser keeps your changes, and <b>Send all on GitHub</b> opens one issue with every one of them filled in. <b>Notes</b> says where the English differs from the Japanese on purpose, such as lines reworded for the button controls. <span class="page">▼</span> starts a new page of the text box; names in colour and things like <span class="ph">number</span> are filled in by the game.</p>
+  <p class="intro">Every line of the English translation, as the latest patch has it, beside the game's Japanese. Spotted something wrong or awkward? Press <b>Suggest a change</b> beside the line, <b>Visualize</b> to see how it fits the game's text box, then <b>Save for later</b> and carry on: this browser keeps your changes, and <b>Send all on GitHub</b> opens one issue with every one of them filled in. <b>Notes</b> says where the English differs from the Japanese on purpose, such as lines reworded for the button controls. <span class="page">▼</span> starts a new page of the text box; names in colour and things like <span class="ph">number</span> are filled in by the game.</p>
   <div class="head" aria-hidden="true"><span>Line</span><span>Japanese</span><span>English</span><span>Notes</span><span></span></div>
   <div id="rows"></div>
 </main>
@@ -325,6 +332,175 @@ function fillList() {
 }
 function openList() { fillList(); $("sent").hidden = true; $("manual").hidden = true; $("list").showModal(); }
 
+// Visualize: the text as the game's box shows it. The build wraps every line itself
+// (builder/translate.py), so this wraps the same way, with the patch's own font (textbox.json).
+let tb = null;
+async function textbox() {
+  if (!tb) {
+    const response = await fetch("textbox.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error(response.status);
+    tb = await response.json();
+  }
+  return tb;
+}
+const tokens = s => s.split(/(\{[0-9a-fA-F]{4}\})/).flatMap(p => /^\{[0-9a-fA-F]{4}\}$/.test(p) ? [p] : [...p]).filter(Boolean);
+const codeOf = t => t.length === 6 && t[0] === "{" ? parseInt(t.slice(1, 5), 16) : null;
+function wrapWidth(s) {          // as entext.text_width counts it
+  let w = 0;
+  for (const t of tokens(s)) {
+    const c = codeOf(t);
+    if (c !== null) w += c === 0xfff4 ? 6 : c < 0x400 ? tb.defaultAdvance : 0;
+    else w += tb.wrap[t] ?? tb.glyphs[t]?.a ?? tb.defaultAdvance;
+  }
+  return w;
+}
+const COLOURS = ["{fff7}", "{fff8}"];
+function words(para) {           // a coloured name stays whole
+  const out = []; let span = null;
+  for (const word of para.split(" ")) {
+    if (span) span.push(word);
+    else {
+      const c = COLOURS.find(c => word.includes(c));
+      if (c && !word.split(c).slice(1).join(c).includes("{fffc}")) { span = [word]; continue; }
+      out.push(word); continue;
+    }
+    if (word.includes("{fffc}")) { out.push(span.join(" ")); span = null; }
+  }
+  if (span) out.push(...span);
+  return out;
+}
+function openColour(line) {
+  let best = null, at = line.lastIndexOf("{fffc}");
+  for (const c of COLOURS) if (line.lastIndexOf(c) > at) { best = c; at = line.lastIndexOf(c); }
+  return best;
+}
+function splitPage(lines, limit) {
+  const head = lines.slice(0, limit).join(" "), whole = lines.join(" ");
+  let cut = Math.max(...[". ", "! ", "? ", "… "].map(e => head.lastIndexOf(e)));
+  cut = cut >= 0 ? cut + 1 : head.length;
+  return [whole.slice(0, cut), whole.slice(cut + 1)];
+}
+function wrapText(text, maxLines, maxW, split) {
+  const pages = [], waiting = text.split("\f");
+  while (waiting.length) {
+    const page = waiting.shift(), lines = [];
+    for (const para of page.split("\n")) {
+      let cur = [], w = 0;
+      for (const word of words(para)) {
+        const ww = wrapWidth(word), sp = cur.length ? tb.space : 0;
+        if (cur.length && w + sp + ww > maxW) {
+          lines.push(cur.join(" "));
+          const c = openColour(lines[lines.length - 1]);
+          cur = [c ? c + word : word]; w = ww;
+        } else { cur.push(word); w += sp + ww; }
+      }
+      lines.push(cur.join(" "));
+    }
+    if (split && lines.length > maxLines && lines.length > 1) { waiting.unshift(...splitPage(lines, maxLines)); continue; }
+    pages.push(lines);
+  }
+  return pages;
+}
+
+const PAL = { 1: [248, 248, 248], 2: [232, 232, 232], 3: [216, 216, 216], 4: [200, 200, 200], 14: [138, 138, 138], 15: [16, 16, 16] };
+const TINT = { "{fff7}": [255, 207, 90], "{fff8}": [255, 154, 107] };
+const SAMPLE = { 0xfff5: "99", 0xfff6: "Lief" };      // values the game fills in
+function drawnTokens(line) {
+  const out = []; let colour = null;
+  for (const t of tokens(line)) {
+    const c = codeOf(t);
+    if (c === 0xfff7 || c === 0xfff8) colour = t;
+    else if (c === 0xfffc) colour = null;
+    else if (SAMPLE[c]) for (const ch of SAMPLE[c]) out.push({ ch, colour, sample: true });
+    else if (c === 0xfff4) out.push({ gap: 6 });
+    else if (c !== null) { if (c < 0x400) out.push({ gap: tb.defaultAdvance }); }
+    else out.push({ ch: t, colour });
+  }
+  return out;
+}
+const drawnWidth = toks => toks.reduce((w, t) => w + (t.gap ?? tb.glyphs[t.ch]?.a ?? tb.defaultAdvance), 0);
+
+// box: { lines (what it holds), width (its text width), dialogue }
+function drawPage(lines, box) {
+  const W = 256, H = Math.max(lines.length, box.lines) * tb.lineH + 8;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+  const fill = (x0, y0, x1, y1, rgb, a) => {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * W + x) * 4; d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = a; }
+  };
+  const inside = box.lines * tb.lineH + 8;
+  fill(0, 0, W, Math.min(H, inside), box.dialogue ? [12, 14, 20] : [28, 22, 18], 255);
+  if (H > inside) fill(0, inside, W, H, [90, 16, 24], 255);            // lines past the box
+  const left = (W - box.width) / 2;
+  for (let x = 0; x < W; x++) if (x === Math.floor(left) - 1 || x === Math.ceil(left + box.width)) for (let y = 0; y < Math.min(H, inside); y += 2) { const o = (y * W + x) * 4; d[o] = d[o + 1] = d[o + 2] = 70; d[o + 3] = 255; }
+  lines.forEach((line, row) => {
+    const toks = drawnTokens(line);
+    let x = Math.round((W - drawnWidth(toks)) / 2);
+    const y0 = 4 + row * tb.lineH;
+    for (const t of toks) {
+      if (t.gap) { x += t.gap; continue; }
+      const gl = tb.glyphs[t.ch];
+      if (!gl) {                                                    // not in the font: the build would stop
+        fill(Math.max(0, x + 1), y0 + 3, Math.min(W, x + 11), y0 + 13, [255, 60, 60], 255);
+        x += tb.defaultAdvance; continue;
+      }
+      gl.p.forEach((r, gy) => {
+        for (let gx = 0; gx < 16; gx++) {
+          const v = parseInt(r[gx], 16), px = x + gx, py = y0 + gy;
+          if (!v || px < 0 || px >= W || py >= H) continue;
+          let rgb = PAL[v] || PAL[1];
+          if (t.colour && v >= 1 && v <= 4) rgb = TINT[t.colour];
+          if (t.sample && v >= 1 && v <= 4) rgb = [150, 210, 255];
+          if (t.ch === "♥" && v >= 1 && v <= 4) rgb = [240, 136, 32];      // the game's hearts are orange
+          const o = (py * W + px) * 4; d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+        }
+      });
+      x += gl.a;
+    }
+  });
+  g.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function visualize(host, r, value) {
+  const bank = Number(r.key.split("/")[0]), id = Number(r.key.split("/")[1]);
+  const text = value.replace(/▼\n?/g, "\f");
+  const problems = [], out = [];
+  const missing = [...new Set(tokens(text).filter(t => codeOf(t) === null && !/[\n\f]/.test(t) && !tb.glyphs[t] && t !== " "))];
+  if (missing.length) problems.push(`The game's font has no ${missing.map(c => `“${c}”`).join(" ")}: the patch can't be built with it.`);
+  let pages, box;
+  if (bank === tb.cardBank && text.includes("\n\n")) {
+    const at = text.indexOf("\n\n"), head = text.slice(0, at).split("\n"), body = text.slice(at + 2).replace(/\n/g, " ");
+    const wrapped = wrapText(body, tb.cardLines, tb.cardW, false);
+    pages = wrapped.map((p, i) => i ? p : [...head, "", ...p]);
+    box = { lines: head.length + 1 + tb.cardLines, width: tb.cardW, dialogue: false };
+  } else {
+    const limits = tb.limits[bank] || [];
+    const limit = limits[id] ?? limits[limits.length - 1] ?? 3;
+    const dialogue = tb.dialogue.includes(bank);
+    pages = wrapText(text, limit, tb.maxW, dialogue);
+    box = { lines: limit, width: tb.maxW, dialogue };
+  }
+  pages.forEach((lines, i) => {
+    const fig = document.createElement("figure");
+    fig.className = "vis-page";
+    const toolong = lines.length > box.lines, wide = lines.filter(l => drawnWidth(drawnTokens(l)) > box.width);
+    const cap = document.createElement("figcaption");
+    cap.textContent = pages.length > 1 ? `Page ${i + 1} of ${pages.length}` : "One page";
+    if (toolong) { cap.textContent += ` · ${lines.length} lines: the box holds ${box.lines}`; cap.classList.add("bad"); }
+    if (wide.length) { cap.textContent += ` · a line runs past the box`; cap.classList.add("bad"); }
+    fig.append(drawPage(lines, box), cap);
+    out.push(fig);
+  });
+  const info = document.createElement("p");
+  info.className = "hint";
+  info.textContent = (box.dialogue
+    ? `Talk box: ${box.lines} line${box.lines === 1 ? "" : "s"} a page; a longer page carries on to the next one, as the patch does.`
+    : bank === tb.cardBank ? `The notes hold ${tb.cardLines} lines under the name.` : `This box holds ${box.lines} line${box.lines === 1 ? "" : "s"}.`) + " Lines wrap by themselves. The dotted lines mark the text's edges; names and numbers the game fills in show in blue.";
+  host.replaceChildren(...problems.map(p => Object.assign(document.createElement("p"), { className: "vis-bad", textContent: p })), ...out, info);
+}
+
 function openForm(row, r, button) {
   if (row.querySelector(".form")) { row.querySelector("textarea").focus(); return; }
   const form = document.createElement("div");
@@ -334,7 +510,9 @@ function openForm(row, r, button) {
     <textarea id="${id}" rows="3"></textarea>
     <label for="${id}-why">Why (optional)</label>
     <textarea id="${id}-why" rows="2" placeholder="For example: the books call it the Lake of Tears"></textarea>
+    <div class="vis" hidden></div>
     <div class="actions"><button class="go" type="button">Save for later</button>
+    <button class="ghost show" type="button" aria-expanded="false">Visualize</button>
     <a class="ghost" target="_blank" rel="noopener">Send just this one</a><button class="cancel" type="button">Cancel</button>
     <span class="hint">Sending needs a GitHub account.</span></div>`;
   const box = form.querySelector("textarea"), why = form.querySelector(`#${id}-why`), one = form.querySelector("a.ghost");
@@ -342,7 +520,17 @@ function openForm(row, r, button) {
   box.value = old ? old.text : toBox(r.text);
   why.value = old ? old.why : "";
   box.rows = Math.max(3, box.value.split("\n").length + 1);
-  const update = () => { one.href = issueUrl(r, box.value, why.value); };
+  const vis = form.querySelector(".vis"), show = form.querySelector(".show");
+  const redraw = () => { if (!vis.hidden && tb) visualize(vis, r, box.value); };
+  show.onclick = async () => {
+    vis.hidden = !vis.hidden;
+    show.setAttribute("aria-expanded", !vis.hidden);
+    show.textContent = vis.hidden ? "Visualize" : "Hide preview";
+    if (vis.hidden) return;
+    try { await textbox(); redraw(); }
+    catch (e) { vis.innerHTML = `<p class="vis-bad">Couldn't load the game's font. Try again in a moment.</p>`; }
+  };
+  const update = () => { one.href = issueUrl(r, box.value, why.value); redraw(); };
   box.addEventListener("input", update);
   why.addEventListener("input", update);
   update();
